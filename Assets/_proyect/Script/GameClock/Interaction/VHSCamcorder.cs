@@ -1,5 +1,7 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
@@ -44,10 +46,25 @@ namespace Tape0317.Interaction
         [SerializeField] AudioClip recStartClip;
         [SerializeField] AudioClip recStopClip;
 
+        [Header("Visión nocturna (NightShot)")]
+        [Tooltip("Botón para activarla mientras se sostiene la cámara. Por defecto: B/Y del control y la tecla N (A/X suele usarse para saltar).")]
+        [SerializeField] InputAction nightVisionAction = new InputAction("NightVision", InputActionType.Button);
+        [Tooltip("Capa del Volume de visión nocturna (verde y brillante). Ej. VHS_NV.")]
+        [SerializeField] LayerMask nightVisionVolumeMask;
+        [Tooltip("Tinte de la imagen en visión nocturna (por si no hay Volume).")]
+        [SerializeField] Color nightVisionTint = new Color(0.55f, 1f, 0.55f);
+        [Tooltip("Opcional: texto 'NIGHT' en la pantallita.")]
+        [SerializeField] TMP_Text nightLabel;
+        [SerializeField] AudioClip nightVisionClip;
+
         public bool IsOn { get; private set; }
         public bool IsRecording { get; private set; }
 
         public float ExtraGlitch { get; set; }
+        public bool NightVision { get; private set; }
+
+        UniversalAdditionalCameraData lensData;
+        LayerMask normalVolumeMask;
 
         XRGrabInteractable grab;
         RenderTexture renderTexture;
@@ -61,6 +78,20 @@ namespace Tape0317.Interaction
 
         void Awake()
         {
+            // Botones por defecto si no se configuró nada en el Inspector.
+            if (nightVisionAction.bindings.Count == 0)
+            {
+                nightVisionAction.AddBinding("<XRController>{RightHand}/secondaryButton");
+                nightVisionAction.AddBinding("<XRController>{LeftHand}/secondaryButton");
+                nightVisionAction.AddBinding("<Keyboard>/n");
+            }
+
+            if (lensCamera != null)
+            {
+                lensData = lensCamera.GetUniversalAdditionalCameraData();
+                normalVolumeMask = lensData.volumeLayerMask;
+            }
+
             grab = GetComponent<XRGrabInteractable>();
 
             renderTexture = new RenderTexture(resolution.x, resolution.y, 16) { name = "VHSCamcorder_RT" };
@@ -91,6 +122,8 @@ namespace Tape0317.Interaction
             grab.selectEntered.AddListener(OnGrabbed);
             grab.selectExited.AddListener(OnReleased);
             grab.activated.AddListener(OnTriggerPressed);
+            nightVisionAction.performed += OnNightVisionPressed;
+            nightVisionAction.Enable();
         }
 
         void OnDisable()
@@ -98,6 +131,8 @@ namespace Tape0317.Interaction
             grab.selectEntered.RemoveListener(OnGrabbed);
             grab.selectExited.RemoveListener(OnReleased);
             grab.activated.RemoveListener(OnTriggerPressed);
+            nightVisionAction.performed -= OnNightVisionPressed;
+            nightVisionAction.Disable();
 
             // Si el mundo del pasado se desactiva con la cámara en la mano, que quede apagada.
             if (IsOn)
@@ -138,11 +173,34 @@ namespace Tape0317.Interaction
             RefreshRecLabel();
         }
 
+        void OnNightVisionPressed(InputAction.CallbackContext ctx)
+        {
+            // Solo con la cámara encendida, o sea, en la mano.
+            if (IsOn)
+                SetNightVision(!NightVision);
+        }
+
+        public void SetNightVision(bool on)
+        {
+            NightVision = on;
+
+            // Cambia qué Volume ve el lente: el VHS normal o el de visión nocturna.
+            if (lensData != null)
+                lensData.volumeLayerMask = on && nightVisionVolumeMask.value != 0 ? nightVisionVolumeMask : normalVolumeMask;
+
+            if (feed != null) feed.color = on ? nightVisionTint : Color.white;
+            if (nightLabel != null) nightLabel.enabled = on;
+            if (on) PlaySfx(nightVisionClip);
+        }
+
         void SetPower(bool on, bool playSound)
         {
             IsOn = on;
             if (!on)
+            {
                 IsRecording = false;
+                SetNightVision(false);
+            }
 
             if (screenRoot != null)
                 screenRoot.SetActive(on);
