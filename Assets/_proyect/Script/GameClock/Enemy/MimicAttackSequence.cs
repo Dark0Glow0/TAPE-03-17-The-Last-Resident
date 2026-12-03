@@ -22,6 +22,24 @@ namespace Tape0317.Enemy
         [Tooltip("Si el jugador huye, igual lo atrapa tras este tiempo (teletransporte final).")]
         [SerializeField, Min(1f)] float maxChaseSeconds = 20f;
 
+        [Header("Animación (opcional)")]
+        [Tooltip("Animator del modelo del Mimic (en el hijo con el FBX de Mixamo). Estado inicial: Idle.")]
+        [SerializeField] Animator mimicAnimator;
+        [Tooltip("Nombre EXACTO del estado de caminar en el Animator Controller.")]
+        [SerializeField] string walkState = "Walk";
+        [Tooltip("Nombre EXACTO del estado del grito (jumpscare). Si no existe, se queda caminando.")]
+        [SerializeField] string screamState = "Scream";
+        [Tooltip("Desde qué segundo del clip empieza el grito. Sirve para saltarse el comienzo lento " +
+                 "y que el susto pegue de inmediato. Zombie Scream: ~0.75.")]
+        [SerializeField, Min(0f)] float screamStartOffset = 0.75f;
+        [Tooltip("Altura de la cara DURANTE el grito. Si la animación se agacha (Zombie Scream), " +
+                 "bájala para que la cara igual quede frente a la tuya. 0 = usar Mimic Eye Height.")]
+        [SerializeField, Min(0f)] float jumpscareEyeHeight = 1.15f;
+        [Tooltip("Segundos que se queda QUIETO en la puerta (en Idle) antes de empezar a caminar hacia ti.")]
+        [SerializeField, Min(0f)] float standAtDoorSeconds = 1f;
+        [Tooltip("Segundos de mezcla entre animaciones (0 = cambio brusco).")]
+        [SerializeField, Min(0f)] float crossFadeSeconds = 0.25f;
+
         [Header("Luces de la casa")]
         [SerializeField] List<Light> houseLights = new List<Light>();
         [SerializeField, Min(0f)] float flickerSeconds = 6f;
@@ -118,23 +136,37 @@ namespace Tape0317.Enemy
                 mimicLoop.Play();
             }
 
+            // Se queda quieto en la puerta un momento (Idle): da más miedo que si arranca de inmediato.
+            // Altura del suelo: la del punto donde aparece. Durante la persecución los pies
+            // se quedan SIEMPRE a esta altura (antes bajaba/subía según la altura de tu cabeza
+            // y por eso se hundía en el suelo).
+            float groundY = mimic.transform.position.y;
+
+            // Que te mire desde la puerta mientras está quieto.
+            FacePlayer();
+
+            if (standAtDoorSeconds > 0f)
+                yield return new WaitForSeconds(standAtDoorSeconds);
+
             // ---- 4. Avanza hacia el jugador ----
+            PlayAnimation(walkState, crossFadeSeconds);
+
             float chase = 0f;
             while (chase < maxChaseSeconds)
             {
-                // Apuntamos a "los pies" que tendría alguien con los ojos a la altura del jugador.
-                Vector3 target = playerHead.position + Vector3.down * mimicEyeHeight;
-                Vector3 toTarget = target - mimic.transform.position;
+                // Solo nos movemos en el plano del suelo (X/Z): la altura queda fija en groundY.
+                Vector3 flat = playerHead.position - mimic.transform.position;
+                flat.y = 0f;
 
-                if (toTarget.magnitude <= catchDistance)
+                if (flat.magnitude <= catchDistance)
                     break;
 
-                mimic.transform.position += toTarget.normalized * (moveSpeed * Time.deltaTime);
+                Vector3 pos = mimic.transform.position + flat.normalized * (moveSpeed * Time.deltaTime);
+                pos.y = groundY;
+                mimic.transform.position = pos;
 
-                // Que mire al jugador, pero sin inclinarse hacia arriba o abajo.
-                Vector3 flat = new Vector3(toTarget.x, 0f, toTarget.z);
-                if (flat.sqrMagnitude > 0.001f)
-                    mimic.transform.rotation = Quaternion.LookRotation(flat, Vector3.up);
+                // Que mire al jugador, sin inclinarse hacia arriba o abajo.
+                FacePlayer();
 
                 chase += Time.deltaTime;
                 yield return null;
@@ -147,8 +179,12 @@ namespace Tape0317.Enemy
                 forward = Vector3.forward;
             forward.Normalize();
 
-            mimic.transform.position = playerHead.position + forward * 0.6f + Vector3.down * mimicEyeHeight;
+            float eye = jumpscareEyeHeight > 0f ? jumpscareEyeHeight : mimicEyeHeight;
+            mimic.transform.position = playerHead.position + forward * 0.6f + Vector3.down * eye;
             mimic.transform.rotation = Quaternion.LookRotation(-forward, Vector3.up);
+
+            // Cambio brusco (casi sin mezcla): el grito tiene que "saltar" encima del jugador.
+            PlayAnimation(screamState, 0.05f, screamStartOffset);
 
             if (screamClip != null)
                 AudioSource.PlayClipAtPoint(screamClip, playerHead.position);
@@ -160,6 +196,39 @@ namespace Tape0317.Enemy
 
             director.KillPlayer();
             running = false;
+        }
+
+        /// <summary>Gira al Mimic (solo en Y) para que quede de frente al jugador.</summary>
+        void FacePlayer()
+        {
+            if (mimic == null || playerHead == null)
+                return;
+
+            Vector3 flat = playerHead.position - mimic.transform.position;
+            flat.y = 0f;
+            if (flat.sqrMagnitude > 0.001f)
+                mimic.transform.rotation = Quaternion.LookRotation(flat, Vector3.up);
+        }
+
+        /// <summary>
+        /// Cambia a un estado del Animator mezclando 'fade' segundos.
+        /// Si no hay Animator o el estado no existe (ej. aún no agregas el Scream), no hace nada:
+        /// así el ataque nunca se rompe por una animación que falta.
+        /// </summary>
+        void PlayAnimation(string state, float fade, float startAt = 0f)
+        {
+            if (mimicAnimator == null || string.IsNullOrEmpty(state))
+                return;
+
+            int hash = Animator.StringToHash(state);
+            if (!mimicAnimator.HasState(0, hash))
+            {
+                Debug.LogWarning($"[MimicAttackSequence] El Animator no tiene un estado llamado '{state}'.");
+                return;
+            }
+
+            // startAt: segundo del clip desde el que parte (0 = desde el comienzo).
+            mimicAnimator.CrossFadeInFixedTime(hash, fade, 0, startAt);
         }
 
         void PlayRandomNoise()
