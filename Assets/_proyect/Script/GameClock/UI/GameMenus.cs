@@ -49,6 +49,15 @@ namespace Tape0317.UI
 
         bool ended;
 
+        /// <summary>
+        /// true mientras la tele muestra un menú del juego (inicio o final) o ya empezó un final.
+        /// El VHSPlayer lo usa para NO poner la estática encima de estos menús.
+        /// </summary>
+        public bool MostrandoMenu =>
+            ended ||
+            (startMenu != null && startMenu.activeInHierarchy) ||
+            (endMenu != null && endMenu.activeInHierarchy);
+
         void Reset()
         {
             clock = FindFirstObjectByType<GameClock>();

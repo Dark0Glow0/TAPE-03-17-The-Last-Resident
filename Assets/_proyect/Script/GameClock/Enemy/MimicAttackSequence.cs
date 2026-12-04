@@ -22,6 +22,17 @@ namespace Tape0317.Enemy
         [Tooltip("Si el jugador huye, igual lo atrapa tras este tiempo (teletransporte final).")]
         [SerializeField, Min(1f)] float maxChaseSeconds = 20f;
 
+        [Header("Escalera (para que suba / baje detrás de ti)")]
+        [Tooltip("La rampa invisible de la escalera (BoxCollider). Vacío = busca solo el objeto 'Rampa_Escalera'.")]
+        [SerializeField] BoxCollider rampaEscalera;
+        [SerializeField] string nombreRampa = "Rampa_Escalera";
+        [Tooltip("Cuánto se aleja (m) de cada punta de la rampa al entrar / salir, para no cortar la esquina.")]
+        [SerializeField, Min(0f)] float margenRampa = 0.5f;
+        [Tooltip("Ajuste fino de la altura de los pies con un rayo hacia el suelo (±m). 0 = sin ajuste.")]
+        [SerializeField, Min(0f)] float ajusteSuelo = 0.3f;
+        [Tooltip("Altura aprox. de tu cabeza sobre tus pies. Se usa para saber en qué piso estás.")]
+        [SerializeField, Min(0.5f)] float alturaCabezaJugador = 1.5f;
+
         [Header("Animación (opcional)")]
         [Tooltip("Animator del modelo del Mimic (en el hijo con el FBX de Mixamo). Estado inicial: Idle.")]
         [SerializeField] Animator mimicAnimator;
@@ -61,6 +72,13 @@ namespace Tape0317.Enemy
 
         Transform playerHead;
         bool running;
+
+        // Escalera calculada al empezar el ataque (puntas de la rampa en el mundo).
+        bool hayRampa;
+        Vector3 rampaAbajo, rampaArriba, dirRampa;   // dirRampa = hacia dónde se SUBE (plano)
+        float mitadAltura;                           // altura que separa "piso 1" de "piso 2"
+        bool enRampa;                                // true mientras va subiendo/bajando
+        bool subiendo;                               // dirección fijada al entrar a la rampa
 
         void Reset() => director = FindFirstObjectByType<NightDirector>();
 
@@ -152,6 +170,8 @@ namespace Tape0317.Enemy
             // se quedan SIEMPRE a esta altura (antes bajaba/subía según la altura de tu cabeza
             // y por eso se hundía en el suelo).
             float groundY = mimic.transform.position.y;
+            PrepararRampa();
+            enRampa = false;
 
             // Que te mire desde la puerta mientras está quieto.
             FacePlayer();
@@ -165,19 +185,37 @@ namespace Tape0317.Enemy
             float chase = 0f;
             while (chase < maxChaseSeconds)
             {
-                // Solo nos movemos en el plano del suelo (X/Z): la altura queda fija en groundY.
-                Vector3 flat = playerHead.position - mimic.transform.position;
-                flat.y = 0f;
+                Vector3 pos = mimic.transform.position;
 
-                if (flat.magnitude <= catchDistance)
+                // ¿Ya te alcanzó? Distancia en el plano Y que esté en tu MISMO piso
+                // (antes contaba solo X/Z: si estabas arriba, te "atrapaba" desde abajo y saltaba).
+                Vector3 flat = playerHead.position - pos;
+                flat.y = 0f;
+                float altura = playerHead.position.y - pos.y;      // tu cabeza sobre sus pies
+                bool mismoPiso = altura > -0.5f && altura < 2.6f;
+                if (flat.magnitude <= catchDistance && mismoPiso)
                     break;
 
-                Vector3 pos = mimic.transform.position + flat.normalized * (moveSpeed * Time.deltaTime);
-                pos.y = groundY;
+                // ¿A dónde camina? A ti, o a la escalera si estás en otro piso.
+                Vector3 destino = Destino(pos);
+                Vector3 dir = destino - pos;
+                dir.y = 0f;
+
+                if (dir.sqrMagnitude > 0.0001f)
+                    pos += dir.normalized * Mathf.Min(moveSpeed * Time.deltaTime, dir.magnitude);
+
+                // Altura de los pies: sobre la rampa sube/baja con ella; fuera, se queda en su piso.
+                // (El ajuste con rayo parte SIEMPRE de la altura del piso, no de la anterior:
+                //  así nunca se "trepa" de a poco a una mesa o un mueble.)
+                if (!hayRampa) pos.y = groundY;
+                else if (enRampa) pos.y = AlturaEnRampa(pos);
+                else pos.y = pos.y > mitadAltura ? rampaArriba.y : groundY;
+                pos.y = AjustarAlSuelo(pos);
+
                 mimic.transform.position = pos;
 
-                // Que mire al jugador, sin inclinarse hacia arriba o abajo.
-                FacePlayer();
+                // Mira hacia donde camina (en la escalera) o hacia ti (en tu mismo piso).
+                if (enRampa) Mirar(dir); else FacePlayer();
 
                 chase += Time.deltaTime;
                 yield return null;
@@ -207,6 +245,129 @@ namespace Tape0317.Enemy
 
             director.KillPlayer();
             running = false;
+        }
+
+        // ---------- Escalera ----------
+
+        /// <summary>Busca la rampa y calcula sus dos puntas (abajo / arriba) en el mundo.</summary>
+        void PrepararRampa()
+        {
+            if (rampaEscalera == null)
+            {
+                // La rampa con ese nombre más cercana a la entrada del Mimic.
+                float mejor = float.MaxValue;
+                Vector3 origen = entryPoint != null ? entryPoint.position : mimic.transform.position;
+                foreach (BoxCollider b in FindObjectsByType<BoxCollider>(FindObjectsSortMode.None))
+                {
+                    if (b.name != nombreRampa) continue;
+                    float d = (b.transform.position - origen).sqrMagnitude;
+                    if (d < mejor) { mejor = d; rampaEscalera = b; }
+                }
+            }
+
+            hayRampa = rampaEscalera != null;
+            if (!hayRampa)
+            {
+                Debug.LogWarning($"[MimicAttackSequence] No encontré '{nombreRampa}': el Mimic no podrá subir la escalera.", this);
+                return;
+            }
+
+            // Puntas de la cara de ARRIBA de la caja, a lo largo de su eje Z (el largo de la rampa).
+            Vector3 c = rampaEscalera.center;
+            Vector3 sz = rampaEscalera.size;
+            Transform t = rampaEscalera.transform;
+            Vector3 a = t.TransformPoint(c + new Vector3(0f, sz.y * 0.5f, sz.z * 0.5f));
+            Vector3 b2 = t.TransformPoint(c + new Vector3(0f, sz.y * 0.5f, -sz.z * 0.5f));
+            rampaAbajo = a.y < b2.y ? a : b2;
+            rampaArriba = a.y < b2.y ? b2 : a;
+
+            dirRampa = rampaArriba - rampaAbajo;
+            dirRampa.y = 0f;
+            dirRampa.Normalize();
+            mitadAltura = (rampaAbajo.y + rampaArriba.y) * 0.5f;
+        }
+
+        /// <summary>
+        /// Si tú y el Mimic están en el mismo piso, va directo a ti.
+        /// Si no: primero camina al pie (o a la punta) de la escalera y después la recorre entera.
+        /// </summary>
+        Vector3 Destino(Vector3 pos)
+        {
+            Vector3 jugador = playerHead.position;
+            if (!hayRampa)
+                return jugador;
+
+            bool jugadorArriba = jugador.y - alturaCabezaJugador > mitadAltura;
+            bool mimicArriba = pos.y > mitadAltura;
+
+            // Mismo piso: persecución normal.
+            if (jugadorArriba == mimicArriba && !enRampa)
+                return jugador;
+
+            Vector3 puntaArriba = rampaArriba + dirRampa * margenRampa;   // un poco pasado el último escalón
+            Vector3 puntaAbajo = rampaAbajo - dirRampa * margenRampa;     // un poco antes del primero
+
+            if (!enRampa)
+            {
+                // Camina hasta la entrada de la escalera; al llegar, empieza a subir/bajar.
+                Vector3 entrada = mimicArriba ? puntaArriba : puntaAbajo;
+                if (DistPlano(pos, entrada) < 0.25f)
+                {
+                    enRampa = true;
+                    subiendo = !mimicArriba;   // se fija aquí para que no se dé vuelta a mitad de escalera
+                }
+                return entrada;
+            }
+
+            Vector3 salida = subiendo ? puntaArriba : puntaAbajo;
+
+            // Recorriendo la escalera: al llegar al otro extremo queda "en el otro piso".
+            if (DistPlano(pos, salida) < 0.25f)
+            {
+                enRampa = false;
+                return jugador;
+            }
+            return salida;
+        }
+
+        /// <summary>Altura de la rampa en ese punto (interpola entre la punta de abajo y la de arriba).</summary>
+        float AlturaEnRampa(Vector3 pos)
+        {
+            Vector3 d = rampaArriba - rampaAbajo;
+            float largo = new Vector2(d.x, d.z).magnitude;
+            float avance = Vector3.Dot(new Vector3(pos.x - rampaAbajo.x, 0f, pos.z - rampaAbajo.z), dirRampa);
+            float k = largo > 0.001f ? Mathf.Clamp01(avance / largo) : 0f;
+            return Mathf.Lerp(rampaAbajo.y, rampaArriba.y, k);
+        }
+
+        /// <summary>
+        /// Ajuste fino con un rayo hacia abajo: pega los pies al suelo real si está a menos de 'ajusteSuelo'.
+        /// Ignora al propio Mimic, al jugador y los triggers. Si no encuentra nada, deja la altura igual.
+        /// </summary>
+        float AjustarAlSuelo(Vector3 pos)
+        {
+            if (ajusteSuelo <= 0f)
+                return pos.y;
+
+            Vector3 desde = pos + Vector3.up * ajusteSuelo;
+            float mejor = float.NegativeInfinity;
+            foreach (RaycastHit h in Physics.RaycastAll(desde, Vector3.down, ajusteSuelo * 2f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                Transform ht = h.collider.transform;
+                if (ht.IsChildOf(mimic.transform) || ht.IsChildOf(playerHead.root))
+                    continue;
+                if (h.point.y > mejor) mejor = h.point.y;   // el más alto dentro del margen = el suelo
+            }
+            return float.IsNegativeInfinity(mejor) ? pos.y : mejor;
+        }
+
+        static float DistPlano(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+        void Mirar(Vector3 dir)
+        {
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.001f)
+                mimic.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
         }
 
         /// <summary>Gira al Mimic (solo en Y) para que quede de frente al jugador.</summary>
