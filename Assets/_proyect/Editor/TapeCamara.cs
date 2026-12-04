@@ -72,6 +72,11 @@ namespace Tape0317.EditorTools
             Vector3 haciaLente = lente != null ? lente.localPosition - cuerpo.localPosition : Vector3.forward;
             haciaLente.y = 0f;
             haciaLente = haciaLente.sqrMagnitude > 1e-6f ? haciaLente.normalized : Vector3.forward;
+            // v4.3: redondear a un eje (±X o ±Z). Al correr el menú por 2ª vez el lente ya estaba corrido a un lado
+            // y la dirección salía chueca (~17°): la cámara quedaba GIGANTE (50 cm) y el agarre girado.
+            haciaLente = Mathf.Abs(haciaLente.x) > Mathf.Abs(haciaLente.z)
+                ? new Vector3(Mathf.Sign(haciaLente.x), 0f, 0f)
+                : new Vector3(0f, 0f, Mathf.Sign(haciaLente.z));
 
             // Dónde estaba el cuerpo (se mide con las mallas: funciona aunque la cámara esté apagada).
             Bounds bCuerpo = LimitesLocales(raiz, cuerpo.gameObject);
@@ -87,9 +92,18 @@ namespace Tape0317.EditorTools
             modelo.layer = cam.layer;
             foreach (var t in modelo.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = cam.layer;
 
+            // Si el FBX trae más cosas aparte de la cámara (ej. "cosasahorasi" con la LLAVE y el CANDADO),
+            // se APAGAN dentro del modelo: solo quedan las piezas con material "Camara" o "LenteCamara".
+            foreach (var r in modelo.GetComponentsInChildren<MeshRenderer>(true))
+                if (!EsDeCamara(r))
+                {
+                    r.gameObject.SetActive(false);
+                    Debug.Log($"[TAPE] {cam.name}: apagué '{r.name}' dentro del modelo (no es parte de la cámara).", r);
+                }
+
             // ---- 2) Girar: que el lente del modelo apunte hacia "haciaLente" ----
             Bounds bm = LimitesLocales(raiz, modelo);
-            var lenteModelo = modelo.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(EsLente);
+            var lenteModelo = modelo.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.gameObject.activeSelf).FirstOrDefault(EsLente);
             if (lenteModelo != null)
             {
                 Vector3 dir = LimitesLocales(raiz, lenteModelo.gameObject).center - bm.center;
@@ -132,7 +146,7 @@ namespace Tape0317.EditorTools
 
             // ---- 7) La pantallita: pegada y estirada sobre la pantalla del modelo ----
             var pantalla = raiz.Find("Pantalla_canvas") as RectTransform;
-            var cuerpoModelo = modelo.GetComponentsInChildren<MeshFilter>(true)
+            var cuerpoModelo = modelo.GetComponentsInChildren<MeshFilter>(true).Where(mf => mf.gameObject.activeSelf)
                 .FirstOrDefault(mf => mf.GetComponent<MeshRenderer>() != null && !EsLente(mf.GetComponent<MeshRenderer>()));
             Vector3 centroPantalla = bm.center;
             if (pantalla != null && cuerpoModelo != null && BuscarPantalla(raiz, cuerpoModelo, -haciaLente,
@@ -213,8 +227,7 @@ namespace Tape0317.EditorTools
                 if (area < 1e-9f) continue;
                 Vector3 n = cr.normalized;
                 if (Mathf.Abs(n.y) > 0.2f) continue;                                  // pantalla vertical
-                if (Mathf.Max(Mathf.Abs(n.x), Mathf.Abs(n.z)) > 0.97f) continue;      // inclinada (no un lado de la caja)
-                if (Vector3.Dot(n, haciaAtras) < 0.2f) continue;                      // que mire hacia atrás (a ti)
+                if (Vector3.Dot(n, haciaAtras) < 0.2f) continue;                      // que mire hacia atrás (a ti), derecha o inclinada
                 var key = (Vector3Int.RoundToInt(n * 20f), Mathf.RoundToInt(Vector3.Dot(n, a) * 1000f));
                 if (!grupos.TryGetValue(key, out var g)) g = (0f, new List<Vector3>(), n);
                 g.area += area; g.pts.Add(a); g.pts.Add(b); g.pts.Add(c);
@@ -222,7 +235,13 @@ namespace Tape0317.EditorTools
             }
             if (grupos.Count == 0) return false;
 
-            var mejor = grupos.Values.OrderByDescending(g => g.area).First();
+            // Caras grandes que miran atrás: la de atrás del cuerpo y la pantalla. La pantalla es la que está
+            // MÁS ADELANTE (más cerca del lente): queda en el panel abierto al lado, no en la espalda de la cámara.
+            float mayor = grupos.Values.Max(g => g.area);
+            var mejor = grupos.Values
+                .Where(g => g.area >= mayor * 0.3f)
+                .OrderBy(g => g.pts.Average(p => Vector3.Dot(p, haciaAtras)))
+                .First();
             normal = mejor.n;
             Vector3 derecha = Vector3.Cross(Vector3.up, normal).normalized;
             float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
@@ -237,6 +256,9 @@ namespace Tape0317.EditorTools
             centro = derecha * ((minX + maxX) * 0.5f) + Vector3.up * ((minY + maxY) * 0.5f) + normal * d;
             return ancho > 0.01f && alto > 0.01f;
         }
+
+        static bool EsDeCamara(MeshRenderer r) =>
+            r.sharedMaterials.Any(m => m != null && m.name.ToLowerInvariant().Contains("camara"));
 
         static bool EsLente(MeshRenderer r) =>
             r.sharedMaterials.Any(m => m != null && m.name.ToLowerInvariant().Contains("lente")) ||
@@ -291,9 +313,12 @@ namespace Tape0317.EditorTools
 
         static Texture2D Textura(string nombre)
         {
-            string p = AssetDatabase.FindAssets(nombre + " t:Texture2D", new[] { "Assets/_proyect" })
+            // Blender a veces las nombra con espacios ("CuerpoCamara Base Color"): se comparan sin espacios ni guiones bajos.
+            string Norm(string x) => x.Replace(" ", "").Replace("_", "").ToLowerInvariant();
+            string buscado = Norm(nombre);
+            string p = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/_proyect" })
                 .Select(AssetDatabase.GUIDToAssetPath)
-                .FirstOrDefault(x => Path.GetFileNameWithoutExtension(x).StartsWith(nombre));
+                .FirstOrDefault(x => Norm(Path.GetFileNameWithoutExtension(x)).StartsWith(buscado));
             return p != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(p) : null;
         }
 
@@ -304,7 +329,7 @@ namespace Tape0317.EditorTools
             bool hay = false; Bounds b = default;
             foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (mf.sharedMesh == null) continue;
+                if (mf.sharedMesh == null || !mf.gameObject.activeSelf) continue;   // piezas apagadas no cuentan
                 var mb = mf.sharedMesh.bounds;
                 Matrix4x4 m = raiz.worldToLocalMatrix * mf.transform.localToWorldMatrix;
                 for (int i = 0; i < 8; i++)
