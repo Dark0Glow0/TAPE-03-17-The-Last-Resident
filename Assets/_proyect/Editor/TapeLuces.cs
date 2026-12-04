@@ -10,7 +10,7 @@ namespace Tape0317.EditorTools
 {
     /// <summary>
     /// TAPE → 6 Luces y velas
-    ///  1) "Luces_Casa" (dentro de Presente): una lámpara por pieza de la casa nueva + la Spot Ligth que ya había.
+    ///  1) "Luces_Casa" (en la raíz de la escena: existe en el presente Y en el pasado): una lámpara por pieza de la casa nueva + la Spot Ligth que ya había.
     ///     Le pone el componente HouseLights (parpadeo por luz + apagón) y lo conecta al MimicAttackSequence.
     ///     Las lámparas nuevas se agregan a las "Night Lamps" del DayNightCycle (se prenden a las 19:00 como la otra).
     ///  2) Velas alrededor del círculo ritual del ático (y del círculo del pasado, en la cinta),
@@ -63,12 +63,12 @@ namespace Tape0317.EditorTools
             var root = Buscar("Luces_Casa");
             if (root == null)
             {
+                // v4.1: las luces van FUERA de Presente (en la raíz), así también se ven en la cinta (pasado).
+                // Si ya existe, se deja donde la tengas (no se vuelve a meter a Presente).
                 root = new GameObject("Luces_Casa");
                 Undo.RegisterCreatedObjectUndo(root, "Luces");
+                root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             }
-            // Dentro de Presente: así se apaga junto con la casa cuando entras a la cinta (como la Spot Ligth).
-            Undo.SetTransformParent(root.transform, presente.transform, "Luces");
-            root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
 
             // Borrar las lámparas que este menú creó antes.
             foreach (Transform t in root.transform.Cast<Transform>().ToList())

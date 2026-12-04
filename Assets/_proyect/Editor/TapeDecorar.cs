@@ -126,14 +126,26 @@ namespace Tape0317.EditorTools
             MaterialesPolyHaven();
             MaterialesNuestros();
 
-            var presente = Buscar("Presente");
+            // v4.1: "Decoracion_Casa" va en la raíz (existe en el presente Y en el pasado). Si ya existe, se deja donde esté.
             var root = Buscar("Decoracion_Casa");
-            if (root != null && desdeCero) { Undo.DestroyObjectImmediate(root); root = null; }
+            Transform padre = root != null ? root.transform.parent : null;
+            if (root != null && desdeCero)
+            {
+                // Lo que metiste tú a la decoración y no es del script (ej. Reloj, Mesa_vhs) NO se borra:
+                // se saca afuera antes y se vuelve a meter después.
+                var nombres = new HashSet<string>(Lista.Select(x => x.nombre));
+                var tuyos = root.transform.Cast<Transform>().Where(t => !nombres.Contains(t.name)).ToList();
+                foreach (var t in tuyos) Undo.SetTransformParent(t, null, "Decorar");
+                Undo.DestroyObjectImmediate(root); root = null;
+                root = new GameObject("Decoracion_Casa");
+                Undo.RegisterCreatedObjectUndo(root, "Decorar");
+                if (padre != null) Undo.SetTransformParent(root.transform, padre, "Decorar");
+                foreach (var t in tuyos) Undo.SetTransformParent(t, root.transform, "Decorar");
+            }
             if (root == null)
             {
                 root = new GameObject("Decoracion_Casa");
                 Undo.RegisterCreatedObjectUndo(root, "Decorar");
-                if (presente != null) Undo.SetTransformParent(root.transform, presente.transform, "Decorar");
             }
 
             // La "Libreria2" venía vacía (sin mallas): la apagamos para que no estorbe.

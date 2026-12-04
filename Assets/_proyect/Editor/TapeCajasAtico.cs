@@ -41,9 +41,6 @@ namespace Tape0317.EditorTools
         static void CajasAtico()
         {
             if (!TapeProteger.Ok("7 Cajas en el ático", "Cajas_Atico")) return;   // si ya hay cajas, pregunta antes
-            var presente = Buscar("Presente");
-            if (presente == null) { Debug.LogWarning("[TAPE] No encontré 'Presente'."); return; }
-
             // Las 2 cajas viejas de "3 Muebles" quedaban DENTRO del círculo: se sacan (este menú las reemplaza).
             foreach (var n in new[] { "Caja", "CajaOpen" })
             {
@@ -52,11 +49,14 @@ namespace Tape0317.EditorTools
                 if (vieja != null) Undo.DestroyObjectImmediate(vieja.gameObject);
             }
 
-            var grupoViejo = presente.transform.Find("Cajas_Atico");
-            if (grupoViejo != null) Undo.DestroyObjectImmediate(grupoViejo.gameObject);
+            // v4.1: las cajas pueden estar en cualquier parte (ahora en la raíz, para que existan también en el pasado).
+            // El grupo nuevo queda en el MISMO padre que tenía el viejo (no se vuelve a meter a Presente).
+            var grupoViejo = Buscar("Cajas_Atico");
+            Transform padre = grupoViejo != null ? grupoViejo.transform.parent : null;
+            if (grupoViejo != null) Undo.DestroyObjectImmediate(grupoViejo);
             var grupo = new GameObject("Cajas_Atico");
             Undo.RegisterCreatedObjectUndo(grupo, "Cajas");
-            Undo.SetTransformParent(grupo.transform, presente.transform, "Cajas");
+            if (padre != null) Undo.SetTransformParent(grupo.transform, padre, "Cajas");
 
             // ---- Lo que hay que dejar libre ----
             float piso = PisoAtico();
@@ -132,7 +132,7 @@ namespace Tape0317.EditorTools
                 GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic);
 
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
-            Debug.Log($"<b>[TAPE]</b> 7) {puestas.Count} cajas en el ático + {apiladas} apiladas (en 'Presente/Cajas_Atico'). " +
+            Debug.Log($"<b>[TAPE]</b> 7) {puestas.Count} cajas en el ático + {apiladas} apiladas (en 'Cajas_Atico'). " +
                       "No tapan el círculo, la mesa ni la escalera. Guarda con Ctrl+S.", grupo);
         }
 
