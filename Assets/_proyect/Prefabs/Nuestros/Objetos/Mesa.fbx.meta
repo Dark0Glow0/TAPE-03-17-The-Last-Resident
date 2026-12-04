@@ -3,7 +3,17 @@ guid: a5da88ddc22441640a5b4752bc776ad4
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Madera_oscura
+    second: {fileID: 2100000, guid: d1ac7374be32928428e2a456709edfc5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Patas_Mesa
+    second: {fileID: 2100000, guid: 593b3812815776e4eafad7330d2e5e95, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

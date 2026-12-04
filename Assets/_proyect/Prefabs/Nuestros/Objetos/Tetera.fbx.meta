@@ -3,7 +3,17 @@ guid: c134c1ed977e4cd4781a7a8c7f8ca500
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Tapa-Tetera
+    second: {fileID: 2100000, guid: 9ee50f6f47d06de4bae644397822e431, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Tetera
+    second: {fileID: 2100000, guid: 81a1005986109834f9e5435668e81733, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

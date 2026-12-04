@@ -3,7 +3,17 @@ guid: 7ef5621b6fafc174c91e853e4f32e1a3
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: R.VHS
+    second: {fileID: 2100000, guid: 660beb0076e3a484bbe2e724f6ea69bb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: dETAIL_vhs
+    second: {fileID: 2100000, guid: 26a92dd55e541ca46b77416cda8ca89b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

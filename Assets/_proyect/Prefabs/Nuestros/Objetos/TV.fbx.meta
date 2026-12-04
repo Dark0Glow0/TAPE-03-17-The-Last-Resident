@@ -3,7 +3,17 @@ guid: 82be8e63dbc7ada43bb1006f2d120167
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: pANTALLA
+    second: {fileID: 2100000, guid: 5552ecbd149e54b48bdc8ed8e1e1eb00, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: tv
+    second: {fileID: 2100000, guid: d0004899569e59747b8287ba7e871d02, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
