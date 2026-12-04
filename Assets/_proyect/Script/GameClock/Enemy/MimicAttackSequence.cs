@@ -41,6 +41,9 @@ namespace Tape0317.Enemy
         [SerializeField, Min(0f)] float crossFadeSeconds = 0.25f;
 
         [Header("Luces de la casa")]
+        [Tooltip("Sistema de luces (Luces_Casa). Si está asignado, se usa este y se ignora la lista de abajo.")]
+        [SerializeField] HouseLights lightSystem;
+        [Tooltip("Solo si NO usas Light System: luces sueltas (forma antigua).")]
         [SerializeField] List<Light> houseLights = new List<Light>();
         [SerializeField, Min(0f)] float flickerSeconds = 6f;
         [SerializeField, Min(0f)] float darknessSeconds = 2.5f;
@@ -92,12 +95,17 @@ namespace Tape0317.Enemy
             playerHead = Camera.main != null ? Camera.main.transform : null;
 
             // ---- 1. Parpadeo de luces + ruidos ----
+            // Con el sistema de luces: cada luz parpadea a su ritmo y al final se apagan todas.
+            if (lightSystem != null)
+                lightSystem.FlickerThenBlackout(flickerSeconds);
+
             float t = 0f;
             float nextNoise = 0f;
             while (t < flickerSeconds)
             {
-                foreach (Light l in houseLights)
-                    if (l != null) l.enabled = Random.value > 0.35f;
+                if (lightSystem == null)
+                    foreach (Light l in houseLights)
+                        if (l != null) l.enabled = Random.value > 0.35f;
 
                 if (t >= nextNoise)
                 {
@@ -111,7 +119,10 @@ namespace Tape0317.Enemy
             }
 
             // ---- 2. Apagón y silencio ----
-            SetLights(false);
+            if (lightSystem != null)
+                lightSystem.Blackout();
+            else
+                SetLights(false);
             yield return new WaitForSeconds(darknessSeconds);
 
             // Si falta algo en el Inspector, al menos el juego termina en vez de quedarse colgado.

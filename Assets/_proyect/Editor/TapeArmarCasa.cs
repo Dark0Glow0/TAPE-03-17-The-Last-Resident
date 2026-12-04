@@ -139,6 +139,22 @@ namespace Tape0317.EditorTools
                         cambio = true;
                     }
 
+                    // El reproductor y la cinta comparten nombres de material ("R_VHS", "dETAIL_vhs").
+                    // Antes la pieza "detalle" del REPRODUCTOR agarraba la textura de la CINTA (con la etiqueta
+                    // blanca) -> esa era la "parte blanca". Ahora: detalle del reproductor = plástico negro.
+                    string kMat = Clave(matName);
+                    if (fbxKey == "rvhs" && kMat != "rvhs")
+                    {
+                        Plastico(mat, new Color(0.05f, 0.05f, 0.055f), 0.35f, $"{Path.GetFileName(path)} / {matName}");
+                        continue;
+                    }
+                    // Pantalla de la tele: venía casi blanca (0.9) y se veía "prendida". Vidrio negro con brillo.
+                    if (fbxKey == "tv" && kMat.Contains("pantalla"))
+                    {
+                        Plastico(mat, new Color(0.02f, 0.025f, 0.03f), 0.85f, $"{Path.GetFileName(path)} / {matName}");
+                        continue;
+                    }
+
                     var set = Buscar(texturas, matName, fbxKey, nombres.Count == 1);
                     AplicarLit(mat, set, $"{Path.GetFileName(path)} / {matName}");
                     // Render Face: Both -> las tapas de cartón y piezas delgadas se ven por los dos lados.
@@ -250,6 +266,24 @@ namespace Tape0317.EditorTools
             }
             EditorUtility.SetDirty(mat);
             Debug.Log($"[TAPE] {quien}  ←  color:{(set.color ? set.color.name : "-")}  normal:{(set.normal ? set.normal.name : "-")}", mat);
+        }
+
+        // Material liso, sin texturas (plástico negro del reproductor, pantalla apagada de la tele).
+        static void Plastico(Material mat, Color c, float brillo, string quien)
+        {
+            if (mat.shader != LitShader()) mat.shader = LitShader();
+            mat.SetTexture("_BaseMap", null);
+            mat.SetTexture("_MainTex", null);
+            mat.SetTexture("_BumpMap", null);
+            mat.DisableKeyword("_NORMALMAP");
+            mat.SetColor("_BaseColor", c);
+            mat.SetFloat("_Metallic", 0f);
+            mat.SetFloat("_Smoothness", brillo);
+            mat.SetColor("_EmissionColor", Color.black);
+            mat.DisableKeyword("_EMISSION");
+            mat.SetFloat("_Cull", 2f);   // una sola cara (son piezas cerradas)
+            EditorUtility.SetDirty(mat);
+            Debug.Log($"[TAPE] {quien}  ←  liso {c} (sin textura)", mat);
         }
 
         // Vidrio oscuro semi-transparente, sin brillo propio (para que no se vean amarillos por dentro).
@@ -450,6 +484,14 @@ namespace Tape0317.EditorTools
         // Si quedan de espaldas, cambia -90 por 90 y corre "3 Muebles" de nuevo.
         const float MuebleTvYaw = -90f;
 
+        // Alto del mueble de la tele (m). 0.60 = como estaba la caja gris: no se mueve nada.
+        // Si lo quieres más alto (ej. 0.75), cambia este número: la tele, el socket, el botón,
+        // la cámara y el sonido suben solos lo mismo.
+        const float AltoMuebleTv = 0.60f;
+
+        // Lo que está apoyado arriba de la caja gris "Mesa_vhs" (sube/baja junto con el mueble).
+        static readonly string[] TeleEncima = { "TV", "SimpleSocket", "PushButton", "CamaraVHS_present", "Sonido_0317" };
+
         // tam = medida REAL del lado más largo del mueble, en metros (el script lo escala solo a ese tamaño).
         // Posiciones del MUNDO. y = altura del piso (0 = primer piso, 2.5 = ático).
         // "pared": hacia dónde está la pared para pegarlo (ej. Vector3.left = pared a la izquierda, en X = paredCoord).
@@ -536,14 +578,35 @@ namespace Tape0317.EditorTools
                 var r0 = mesaVhs.GetComponent<Renderer>();
                 if (r0 != null && !r0.enabled) r0.enabled = true;            // para medirla
                 var bMesa = Limites(mesaVhs);
+
+                // 1) Si cambiaste AltoMuebleTv: la caja gris (su collider) crece/baja y TODO lo de la tele
+                //    sube o baja lo mismo (tele, socket, botón, cámara, sonido). Si ya está a esa altura, no mueve nada.
+                float subir = (bMesa.min.y + AltoMuebleTv) - bMesa.max.y;
+                if (Mathf.Abs(subir) > 0.005f)
+                {
+                    Undo.RecordObject(mesaVhs.transform, "Mueble TV");
+                    var ls = mesaVhs.transform.localScale;
+                    float k = AltoMuebleTv / Mathf.Max(0.0001f, bMesa.size.y);
+                    mesaVhs.transform.localScale = new Vector3(ls.x, ls.y * k, ls.z);
+                    mesaVhs.transform.position += Vector3.up * (subir * 0.5f);   // el piso de la caja no se mueve
+                    foreach (var n in TeleEncima)
+                    {
+                        var o = Buscar(n);
+                        if (o == null) continue;
+                        Undo.RecordObject(o.transform, "Mueble TV");
+                        o.transform.position += Vector3.up * subir;
+                    }
+                    Debug.Log($"[TAPE] Mueble de la tele: alto {AltoMuebleTv:0.00} m -> subí lo de la tele {subir:+0.00;-0.00} m.");
+                    bMesa = Limites(mesaVhs);
+                }
+
+                // 2) El mueble de verdad ocupa EXACTAMENTE la caja gris (ancho, fondo y alto).
+                //    Antes solo copiaba el alto y quedaba enano; ahora estira cada eje por separado.
                 var mueble = (GameObject)PrefabUtility.InstantiatePrefab(muebleTvPrefab, root.transform);
                 Undo.RegisterCreatedObjectUndo(mueble, "Mueble TV");
                 mueble.name = "Mueble_TV";
                 mueble.transform.rotation = Quaternion.Euler(0f, MuebleTvYaw, 0f) * muebleTvPrefab.transform.rotation;
-                var bm0 = Limites(mueble);
-                if (bm0.size.y > 0.0001f) mueble.transform.localScale *= bMesa.size.y / bm0.size.y;   // misma altura que la mesa gris
-                bm0 = Limites(mueble);
-                mueble.transform.position += new Vector3(bMesa.center.x - bm0.center.x, bMesa.min.y - bm0.min.y, bMesa.center.z - bm0.center.z);
+                AjustarACaja(mueble, bMesa);
                 if (r0 != null) { Undo.RecordObject(r0, "Mueble TV"); r0.enabled = false; }
 
                 var socket = Buscar("SimpleSocket");
@@ -555,13 +618,23 @@ namespace Tape0317.EditorTools
                     repro.name = "ReproductorVHS";
                     // Rotación probada en Unity por Benja: (0, -90, 0) -> acostado y mirando hacia la tele.
                     repro.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
-                    var br = Limites(repro);
+                    // Se mide SOLO el cuerpo (sin el cable "BézierCurve", el enchufe ni el soporte del cable):
+                    // antes el cable colgando inflaba la medida -> el reproductor quedaba chico y la ranura en el aire.
+                    var br = LimitesCuerpo(repro);
                     float largo0 = Mathf.Max(br.size.x, Mathf.Max(br.size.y, br.size.z));
-                    if (largo0 > 0.0001f) repro.transform.localScale *= 0.42f / largo0;
-                    br = Limites(repro);
-                    Vector3 sp = socket.transform.position;
-                    repro.transform.position += new Vector3(sp.x - br.center.x, bMesa.max.y - br.min.y, sp.z - br.center.z);
+                    if (largo0 > 0.0001f) repro.transform.localScale *= ReproLargo / largo0;
+                    br = LimitesCuerpo(repro);
+                    // Posición FIJA (la que le diste tú a mano), ya no la del socket: el socket ahora se mueve a la ranura.
+                    repro.transform.position += new Vector3(ReproXZ.x - br.center.x, bMesa.max.y - br.min.y, ReproXZ.y - br.center.z);
+                    // Si lo acomodaste a mano y corriste TAPE → 5, se respeta TU posición.
+                    if (LeerPref(PrefReproPos, out var guardado)) repro.transform.position = new Vector3(guardado[0], guardado[1], guardado[2]);
                     // sin collider: así no tapa el socket donde se mete la cinta
+
+                    // Para saber cómo se llaman las piezas del reproductor (por si hay que ajustar algo).
+                    Debug.Log("[TAPE] Piezas del ReproductorVHS: " +
+                              string.Join(", ", repro.GetComponentsInChildren<Transform>(true).Skip(1).Select(t => t.name)), repro);
+
+                    ArmarRanuraYPerilla(repro, socket);
                 }
             }
 
@@ -654,6 +727,297 @@ namespace Tape0317.EditorTools
             return float.IsNegativeInfinity(mejor) ? p.y : mejor + 0.005f;
         }
 
+
+        // ------------------------------------------------------------------ RANURA (socket) + PERILLA
+        // Dónde está la boca de la cinta en el frente del reproductor:
+        //   RanuraAlto  = altura dentro del aparato (0 = abajo, 1 = arriba).
+        //   RanuraLado  = corrimiento a lo ancho, en metros (+ = hacia Z+, - = hacia Z-). 0 = al centro.
+        //   CintaAdentro = cuánto entra la cinta (m). 0.045 => queda asomando ~1 cm, como un VHS de verdad.
+        const float RanuraAlto = 0.6f;
+        // Reproductor: lado más largo del CUERPO (m) y dónde va sobre el mueble (X, Z del mundo).
+        const float ReproLargo = 0.42f;
+        static readonly Vector2 ReproXZ = new Vector2(0.80f, 11.56f);   // X ~0.8: así la boca queda donde va
+
+        // Piezas que NO cuentan para medir el reproductor (el cable cuelga y deforma la medida).
+        static bool EsCable(string n)
+        {
+            n = n.ToLowerInvariant();
+            return n.Contains("bezier") || n.Contains("bézier") || n.Contains("curve") || n.Contains("enchufe") || n.Contains("cable");
+        }
+
+        static Bounds LimitesCuerpo(GameObject go)
+        {
+            var rs = go.GetComponentsInChildren<Renderer>(true)
+                       .Where(r => r.enabled && r.gameObject.activeInHierarchy && !EsCable(r.name)).ToArray();
+            if (rs.Length == 0) return Limites(go);
+            var b = rs[0].bounds;
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            return b;
+        }
+        const string PrefRanura = "TAPE_RanuraPieza";
+
+        // Seleccionas en la Jerarquía la pieza del reproductor donde entra la cinta (la puertita),
+        // y corres este menú: el socket se pone AHÍ y queda guardado para las próximas veces.
+        // ------------------------------------------------------------------ 5) GUARDAR LO QUE ACOMODASTE A MANO
+        const string PrefReproPos = "TAPE_ReproPos";
+        const string PrefSocketLocal = "TAPE_SocketLocal";
+
+        // Mueves a mano el ReproductorVHS (y si quieres el SimpleSocket) y corres esto:
+        // la próxima vez que corras "3 Muebles" quedan EXACTAMENTE ahí (no vuelve a calcularlos).
+        [MenuItem("TAPE/5  Guardar reproductor y ranura como están ahora", priority = 24)]
+        static void GuardarReproYRanura()
+        {
+            var repro = Buscar("ReproductorVHS");
+            var socket = Buscar("SimpleSocket");
+            if (repro == null || socket == null) { EditorUtility.DisplayDialog("TAPE", "No encontré ReproductorVHS o SimpleSocket.", "OK"); return; }
+            var rt = repro.transform;
+            var p = rt.position;
+            EditorPrefs.SetString(PrefReproPos, Juntar(p.x, p.y, p.z));
+
+            var lp = rt.InverseTransformPoint(socket.transform.position);
+            var lr = Quaternion.Inverse(rt.rotation) * socket.transform.rotation;
+            var xs = socket.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor>();
+            var at = xs != null && xs.attachTransform != null ? xs.attachTransform : socket.transform;
+            var ap = rt.InverseTransformPoint(at.position);
+            var ar = Quaternion.Inverse(rt.rotation) * at.rotation;
+            EditorPrefs.SetString(PrefSocketLocal, Juntar(lp.x, lp.y, lp.z, lr.x, lr.y, lr.z, lr.w, ap.x, ap.y, ap.z, ar.x, ar.y, ar.z, ar.w));
+            Debug.Log($"<b>[TAPE]</b> Guardado: reproductor en {p} y la ranura pegada a él. Ya puedes correr 3 Muebles sin que se muevan.");
+        }
+
+        [MenuItem("TAPE/5b Olvidar posición guardada del reproductor", priority = 25)]
+        static void OlvidarRepro()
+        {
+            EditorPrefs.DeleteKey(PrefReproPos);
+            EditorPrefs.DeleteKey(PrefSocketLocal);
+            Debug.Log("[TAPE] Listo: 3 Muebles vuelve a calcular el reproductor y la ranura solo.");
+        }
+
+        static string Juntar(params float[] v) =>
+            string.Join(";", v.Select(f => f.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
+
+        static bool LeerPref(string clave, out float[] v)
+        {
+            v = null;
+            string s = EditorPrefs.GetString(clave, "");
+            if (s == "") return false;
+            v = s.Split(';').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            return v.Length >= 3;
+        }
+
+        [MenuItem("TAPE/4  La ranura del VHS es la pieza seleccionada", priority = 23)]
+        static void RanuraSeleccionada()
+        {
+            var sel = Selection.activeTransform;
+            var repro = Buscar("ReproductorVHS");
+            if (sel == null || repro == null || !sel.IsChildOf(repro.transform) || sel == repro.transform)
+            {
+                EditorUtility.DisplayDialog("TAPE", "Selecciona en la Jerarquía la pieza del ReproductorVHS donde entra la cinta (Muebles_Casa → ReproductorVHS → ...).", "OK");
+                return;
+            }
+            EditorPrefs.SetString(PrefRanura, sel.name);
+            ArmarRanuraYPerilla(repro, Buscar("SimpleSocket"));
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+            Debug.Log($"<b>[TAPE]</b> Ranura = '{sel.name}' (guardada). Guarda con Ctrl+S.");
+        }
+        const float RanuraLado = 0f;
+        const float CintaAdentro = 0.045f;
+        // Corre TODA la ranura (socket + cinta) hacia ATRÁS, hacia adentro del aparato (m).
+        // Si la cinta sigue flotando delante, súbelo (0.08, 0.1...). Si se mete demasiado, bájalo.
+        const float RanuraAtras = 0.05f;
+
+        static void ArmarRanuraYPerilla(GameObject repro, GameObject socket)
+        {
+            var br = LimitesCuerpo(repro);
+            var perilla = Hijo(repro.transform, "Perilla");   // SOLO "Perilla" (no Perilla.001 ni .002)
+
+            // ¿Cuál es la ranura (la "puertita" donde entra la cinta)?
+            //  1) La pieza que marcaste con TAPE → 4 (queda guardada).
+            //  2) Una pieza con nombre tipo puerta / tapa / ranura / slot.
+            Transform ranuraPieza = null;
+            string guardada = EditorPrefs.GetString(PrefRanura, "");
+            if (guardada != "") ranuraPieza = Hijo(repro.transform, guardada);
+            if (ranuraPieza == null)
+                ranuraPieza = repro.GetComponentsInChildren<Transform>(true).Skip(1).FirstOrDefault(t =>
+                {
+                    string n = t.name.ToLowerInvariant();
+                    return n.Contains("ranura") || n.Contains("slot") || n.Contains("entrada") || n.Contains("boca") ||
+                           n.Contains("puerta") || n.Contains("tapa") || n.Contains("door") || n.Contains("flap") || n.Contains("compuerta");
+                });
+            var rr = ranuraPieza != null ? ranuraPieza.GetComponent<Renderer>() : null;
+            var rp = perilla != null ? perilla.GetComponent<Renderer>() : null;
+
+            // ¿Hacia dónde mira el FRENTE? Hacia donde está la ranura (o la perilla) respecto al centro del aparato,
+            // en X o en Z (el eje que más se aleje del centro). Antes solo miraba X y por eso la tiraba a un costado.
+            Vector3 normal = Vector3.left;
+            Vector3? refPunto = rr != null ? rr.bounds.center : (rp != null ? rp.bounds.center : (Vector3?)null);
+            if (refPunto.HasValue)
+            {
+                Vector3 d = refPunto.Value - br.center;
+                // se normaliza por el tamaño: en un aparato ancho y bajito, el frente no siempre es el lado más lejano
+                float dx = Mathf.Abs(d.x) / Mathf.Max(0.001f, br.extents.x), dz = Mathf.Abs(d.z) / Mathf.Max(0.001f, br.extents.z);
+                normal = dx >= dz ? new Vector3(Mathf.Sign(d.x), 0, 0) : new Vector3(0, 0, Mathf.Sign(d.z));
+            }
+            Vector3 lado = Vector3.Cross(Vector3.up, normal);          // a lo ancho del frente
+            Vector3 caraCentro = br.center + Vector3.Scale(normal, br.extents);   // centro de la cara del frente
+
+            Vector3 boca;
+            if (rr != null)
+            {
+                // centro de la puertita, puesto justo sobre la cara del frente
+                Vector3 c = rr.bounds.center;
+                boca = c + normal * Vector3.Dot(caraCentro - c, normal);
+            }
+            else
+            {
+                // Sin pieza "ranura" (en este FBX la boca es parte de "Reproductor"): la ponemos en el lado del
+                // frente que NO tiene botones ni perillas (en los VHS los controles van a un costado de la boca).
+                float lo = Vector3.Dot(br.min, lado), hi = Vector3.Dot(br.max, lado);
+                if (lo > hi) { float tmp = lo; lo = hi; hi = tmp; }
+                float centroAncho = (lo + hi) * 0.5f, cMin = float.MaxValue, cMax = float.MinValue;
+                foreach (var r in repro.GetComponentsInChildren<Renderer>(true))
+                {
+                    string n = r.name.ToLowerInvariant();
+                    if (!(n.StartsWith("boton") || n.StartsWith("perilla"))) continue;
+                    float a = Vector3.Dot(r.bounds.min, lado), b2 = Vector3.Dot(r.bounds.max, lado);
+                    cMin = Mathf.Min(cMin, Mathf.Min(a, b2)); cMax = Mathf.Max(cMax, Mathf.Max(a, b2));
+                }
+                float donde = centroAncho;
+                if (cMin < cMax)
+                {
+                    bool controlesArriba = (cMin + cMax) * 0.5f > centroAncho;   // ¿los controles están hacia +lado?
+                    float g0 = controlesArriba ? lo : cMax, g1 = controlesArriba ? cMin : hi;   // hueco libre
+                    if (g1 - g0 > 0.12f) donde = (g0 + g1) * 0.5f;
+                }
+                Vector3 baseCara = new Vector3(caraCentro.x, br.min.y + br.size.y * RanuraAlto, caraCentro.z);
+                boca = baseCara + lado * (donde - Vector3.Dot(baseCara, lado) + RanuraLado);
+            }
+            boca -= normal * RanuraAtras;   // más hacia atrás (adentro del reproductor)
+            Debug.Log($"[TAPE] Ranura: pieza = {(ranuraPieza != null ? ranuraPieza.name : "(ninguna, uso RanuraAlto)")}, frente hacia {normal}.", repro);
+
+            // ---- Socket guardado a mano (TAPE → 5): se pone EXACTO como lo dejaste y NO se toca nada más
+            //      (ni el tamaño del Box Collider, ni el Attach, ni tus scripts como AutoSocketAttach).
+            if (socket != null && LeerPref(PrefSocketLocal, out var sl))
+            {
+                var rt = repro.transform;
+                Undo.RecordObject(socket.transform, "Ranura");
+                socket.transform.SetPositionAndRotation(rt.TransformPoint(new Vector3(sl[0], sl[1], sl[2])),
+                                                        rt.rotation * new Quaternion(sl[3], sl[4], sl[5], sl[6]));
+                var xs0 = socket.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor>();
+                if (xs0 != null && xs0.attachTransform != null && sl.Length >= 14)
+                {
+                    Undo.RecordObject(xs0.attachTransform, "Ranura");
+                    xs0.attachTransform.SetPositionAndRotation(rt.TransformPoint(new Vector3(sl[7], sl[8], sl[9])),
+                                                               rt.rotation * new Quaternion(sl[10], sl[11], sl[12], sl[13]));
+                }
+                if (socket.GetComponent<Tape0317.Interaction.SocketSoloCinta>() == null)
+                    Undo.AddComponent<Tape0317.Interaction.SocketSoloCinta>(socket);
+                Debug.Log("[TAPE] Ranura: usando la que guardaste a mano (TAPE → 5). No toqué el collider ni el Attach.", socket);
+                socket = null;   // así el bloque automático de abajo no la vuelve a mover
+            }
+
+            // ---- Socket: la zona de "soltar" queda justo delante de la boca; la cinta se acomoda ADENTRO.
+            if (socket != null)
+            {
+                Undo.RecordObject(socket.transform, "Ranura");
+                // El socket mira hacia afuera del frente (su Z+ = normal) y queda a 6 cm de la boca.
+                socket.transform.SetPositionAndRotation(boca + normal * 0.06f, Quaternion.LookRotation(normal, Vector3.up));
+
+                var bc = socket.GetComponent<BoxCollider>();
+                if (bc != null)
+                {
+                    Undo.RecordObject(bc, "Ranura");
+                    bc.isTrigger = true;
+                    bc.center = Vector3.zero;
+                    bc.size = new Vector3(0.28f, 0.14f, 0.16f);   // ancho x alto x fondo: fácil de acertar en VR
+                }
+
+                var xs = socket.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor>();
+                if (xs != null && xs.attachTransform != null)
+                {
+                    // La cinta: acostada, el lado largo (X de Cinta_01) a lo ancho de la boca y el lado corto (Z)
+                    // entrando al aparato, como un VHS de verdad. Su centro queda "CintaAdentro" m hacia adentro.
+                    var at = xs.attachTransform;
+                    Undo.RecordObject(at, "Ranura");
+                    at.SetPositionAndRotation(boca - normal * CintaAdentro,
+                                              Quaternion.LookRotation(normal, Vector3.up));
+                }
+
+
+                // Que el socket SOLO acepte cosas agarrables (la cinta), no la perilla ni el botón.
+                if (socket.GetComponent<Tape0317.Interaction.SocketSoloCinta>() == null)
+                    Undo.AddComponent<Tape0317.Interaction.SocketSoloCinta>(socket);
+
+                // Los "visuals" del socket de ejemplo (el aro/plato) ya no se necesitan: el reproductor es el visual.
+                var vis = socket.transform.Find("Simple_Socket_Visuals");
+                if (vis != null && vis.gameObject.activeSelf) { Undo.RecordObject(vis.gameObject, "Ranura"); vis.gameObject.SetActive(false); }
+
+                Debug.Log($"[TAPE] Ranura del VHS en {boca} (frente hacia {normal}). " +
+                          "Si no quedó en la puertita: selecciona esa pieza y corre TAPE → 4.", socket);
+            }
+
+            // ---- Perilla: se presiona como el PushButton (se hunde y vuelve) y prende/apaga el reproductor.
+            if (perilla == null)
+            {
+                Debug.LogWarning("[TAPE] El ReproductorVHS no tiene una pieza llamada exactamente 'Perilla'. Mira la lista de piezas arriba.", repro);
+                return;
+            }
+            var pg = perilla.gameObject;
+
+            // Collider un poco más grande que la perilla (mínimo 3 cm por lado) para acertarle con la mano.
+            var col = pg.GetComponent<BoxCollider>();
+            if (col == null)
+            {
+                col = pg.AddComponent<BoxCollider>();   // se ajusta solo a la malla
+                Vector3 esc = perilla.lossyScale;
+                Vector3 s = col.size * 1.5f;           // (solo la 1ra vez, si no crecería cada vez que corres el menú)
+                for (int i = 0; i < 3; i++)
+                    s[i] = Mathf.Max(s[i], 0.03f / Mathf.Max(0.0001f, Mathf.Abs(esc[i])));
+                col.size = s;
+            }
+            col.isTrigger = false;
+
+            var rb = pg.GetComponent<Rigidbody>();
+            if (rb == null) rb = pg.AddComponent<Rigidbody>();
+            rb.isKinematic = true;          // no se cae ni la empuja la física
+            rb.useGravity = false;
+
+            if (pg.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable>() == null)
+                pg.AddComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable>();
+
+            var pr = pg.GetComponent<Tape0317.Interaction.PerillaReproductor>();
+            if (pr == null) pr = pg.AddComponent<Tape0317.Interaction.PerillaReproductor>();
+            var so = new SerializedObject(pr);
+            so.FindProperty("player").objectReferenceValue = Object.FindFirstObjectByType<Tape0317.Interaction.VHSPlayer>(FindObjectsInactive.Include);
+            so.FindProperty("haciaAfuera").vector3Value = normal;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            Debug.Log("[TAPE] Perilla lista: se presiona como botón y prende/apaga el reproductor.", pg);
+        }
+
+        // Escala el objeto (por eje) para que llene exactamente la caja "b" del mundo, y lo pone adentro.
+        // Funciona porque el mueble está girado en múltiplos de 90°: cada eje local apunta a un eje del mundo.
+        static void AjustarACaja(GameObject go, Bounds b)
+        {
+            for (int vuelta = 0; vuelta < 2; vuelta++)   // 2 pasadas: la 2da corrige redondeos
+            {
+                var bo = Limites(go);
+                if (bo.size.x < 0.0001f || bo.size.y < 0.0001f || bo.size.z < 0.0001f) return;
+                Vector3 f = new Vector3(b.size.x / bo.size.x, b.size.y / bo.size.y, b.size.z / bo.size.z);
+                var t = go.transform;
+                Vector3 ls = t.localScale;
+                Vector3[] ejes = { t.right, t.up, t.forward };
+                for (int i = 0; i < 3; i++)
+                {
+                    Vector3 e = ejes[i];
+                    float ax = Mathf.Abs(e.x), ay = Mathf.Abs(e.y), az = Mathf.Abs(e.z);
+                    float k = (ax >= ay && ax >= az) ? f.x : (ay >= az ? f.y : f.z);
+                    ls[i] *= k;
+                }
+                t.localScale = ls;
+            }
+            var b2 = Limites(go);
+            go.transform.position += b.center - b2.center;
+        }
 
         static Bounds Limites(GameObject go)
         {
