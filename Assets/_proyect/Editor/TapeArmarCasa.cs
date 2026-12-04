@@ -505,9 +505,7 @@ namespace Tape0317.EditorTools
             new Mueble("Mesa",        1.2f, 3.6f, 0f,  14.8f,   0f),
             new Mueble("Tetera",      0.25f, 3.35f, 0f, 14.7f,  30f, sobre: "Mesa"),
             new Mueble("Olla",        0.3f, 3.9f, 0f,  15.0f,   0f, sobre: "Mesa"),
-            // Ático
-            new Mueble("Caja",        0.85f, -1.6f, 2.57f, 12.2f, 20f),
-            new Mueble("CajaOpen",    0.85f, 0.8f, 2.57f, 16.4f, -15f),
+            // Ático: las cajas ahora las pone "TAPE → 7 Cajas en el ático" (antes quedaban dentro del círculo).
         };
 
         [MenuItem("TAPE/3  Muebles", priority = 22)]
