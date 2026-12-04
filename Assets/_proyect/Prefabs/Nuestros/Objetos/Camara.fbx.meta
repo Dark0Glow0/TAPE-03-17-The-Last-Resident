@@ -1,9 +1,19 @@
 fileFormatVersion: 2
-guid: a8001988f8a4c2c4c86af3e418249f47
+guid: b8aeea31b155cea46aacffd658aea605
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Camara
+    second: {fileID: 2100000, guid: d89456a3d5c57f14093fb2df5ae35fe6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LenteCamara
+    second: {fileID: 2100000, guid: 531a39c0a6198eb4dbd61cca926f2184, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
