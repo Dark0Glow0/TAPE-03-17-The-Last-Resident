@@ -3,7 +3,17 @@ guid: c8c37984f3f9ba443be140cf428ef895
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: electric_stove
+    second: {fileID: 2100000, guid: cd81a4481db8c0641be09f7ed3ad4dba, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: electric_stove_glass
+    second: {fileID: 2100000, guid: d1e652b1ac53f9b49a16ac1d4ca515a7, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

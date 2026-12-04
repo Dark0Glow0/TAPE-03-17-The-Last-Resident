@@ -65,12 +65,20 @@ namespace Tape0317.EditorTools
         };
 
         // ------------------------------------------------------------------ MENÚ
-        [MenuItem("TAPE/TODO (1 + 2 + 3)", priority = 0)]
+        [MenuItem("TAPE/TODO (1 + 2 + 3 + 8)", priority = 0)]
         static void Todo()
         {
-            TexturasYMateriales();
-            Casa();
-            Muebles();
+            // Pregunta UNA vez: TODO rehace la casa y los muebles (lo movido a mano se pierde). La decoración (8) se respeta.
+            if (!TapeProteger.Ok("TODO", "Muebles_Casa")) return;
+            TapeProteger.YaConfirmado = true;
+            try
+            {
+                TexturasYMateriales();
+                Casa();
+                Muebles();
+                TapeDecorar.Decorar();
+            }
+            finally { TapeProteger.YaConfirmado = false; }
             Debug.Log("<b>[TAPE]</b> Listo todo. Revisa la escena y guarda con Ctrl+S.");
         }
 
@@ -371,6 +379,7 @@ namespace Tape0317.EditorTools
         [MenuItem("TAPE/2  Casa (murallas, puertas, escalera, reloj, ático, Mimic)", priority = 21)]
         static void Casa()
         {
+            if (!TapeProteger.Ok("2 Casa", "Muebles_Casa")) return;   // si ya armaste la casa, pregunta antes
             var casa = Buscar(CasaNombre);
             if (casa == null) { Debug.LogError($"[TAPE] No encontré '{CasaNombre}' en la escena."); return; }
 
@@ -498,19 +507,18 @@ namespace Tape0317.EditorTools
         static readonly Mueble[] Lista =
         {
             // Living (entrando por la puerta)
-            new Mueble("Libreria2",   1.8f, -4.6f, 0f,   7.4f,  90f, pared: Vector3.left,    paredCoord: -5.11f),
-            new Mueble("Radio",       0.35f, -4.6f, 0f,  7.4f,  90f, sobre: "Libreria2"),
+            new Mueble("Radio",       0.35f, -4.6f, 0f,  6.7f,  90f),   // "8 Decorar" la sube a la mesita nueva
+            // (Libreria2 venía vacía; Tetera y Olla ahora las pone "8 Decorar" en varios tamaños y con pivote)
             // Cocina (pieza de atrás a la derecha)
             new Mueble("Refrigerador",1.8f, 4.85f, 0f, 17.2f, 180f, pared: Vector3.forward, paredCoord: 17.73f),
             new Mueble("Mesa",        1.2f, 3.6f, 0f,  14.8f,   0f),
-            new Mueble("Tetera",      0.25f, 3.35f, 0f, 14.7f,  30f, sobre: "Mesa"),
-            new Mueble("Olla",        0.3f, 3.9f, 0f,  15.0f,   0f, sobre: "Mesa"),
             // Ático: las cajas ahora las pone "TAPE → 7 Cajas en el ático" (antes quedaban dentro del círculo).
         };
 
         [MenuItem("TAPE/3  Muebles", priority = 22)]
         static void Muebles()
         {
+            if (!TapeProteger.Ok("3 Muebles", "Muebles_Casa")) return;   // si ya hay muebles, pregunta antes
             var viejo = Buscar("Muebles_Casa");
             if (viejo != null) Undo.DestroyObjectImmediate(viejo);
 

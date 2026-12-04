@@ -3,7 +3,12 @@ guid: 67ada4eec7bb4884a929168700f77b78
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: small_wooden_table_01
+    second: {fileID: 2100000, guid: fb227677776c9644c8f2b29b7ae577b6, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

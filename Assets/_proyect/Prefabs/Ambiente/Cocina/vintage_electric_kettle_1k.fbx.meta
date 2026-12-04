@@ -3,7 +3,17 @@ guid: aa2a430698bb4e04ab5be507d24b5d1e
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: vintage_electric_kettle
+    second: {fileID: 2100000, guid: 7ed8f69872d124e498c4316a74ce3d13, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: vintage_electric_kettle_glass
+    second: {fileID: 2100000, guid: c250b1c2d7156b94da9d68dcea48972e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

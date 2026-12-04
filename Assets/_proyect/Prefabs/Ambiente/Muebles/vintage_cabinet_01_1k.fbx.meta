@@ -3,7 +3,22 @@ guid: 34d14a5e2b7389c4aad731b82c29ffc2
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: vintage_cabinet_01_a
+    second: {fileID: 2100000, guid: 845f40fbbb1f2a445846ada5a31b90f7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: vintage_cabinet_01_b
+    second: {fileID: 2100000, guid: 43f030fd972c6ba4a8641f9fc2357e56, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: vintage_cabinet_01_glass
+    second: {fileID: 2100000, guid: 683c1cf2d35b20043835bfede47f21ab, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

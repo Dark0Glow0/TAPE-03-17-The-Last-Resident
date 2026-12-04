@@ -3,7 +3,12 @@ guid: 04e4498d2953fa342a50650b3a0cf0dd
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Bar Chair
+    second: {fileID: 2100000, guid: c7fc8ae9943933643b99b8b5ab1ddede, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

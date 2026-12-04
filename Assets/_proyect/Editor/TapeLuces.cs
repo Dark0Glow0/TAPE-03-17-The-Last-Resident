@@ -55,6 +55,7 @@ namespace Tape0317.EditorTools
         [MenuItem("TAPE/6  Luces y velas", priority = 40)]
         static void LucesYVelas()
         {
+            if (!TapeProteger.Ok("6 Luces y velas", "Luces_Casa")) return;   // si ya hay luces, pregunta antes
             var presente = Buscar("Presente");
             if (presente == null) { Debug.LogWarning("[TAPE] No encontré 'Presente'."); return; }
 

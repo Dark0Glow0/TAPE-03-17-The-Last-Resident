@@ -3,7 +3,12 @@ guid: 84642d93c4550d645962fe5710554bd4
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: painted_wooden_cabinet_02
+    second: {fileID: 2100000, guid: 0022b975cb6bcc9488431fa88bd76aac, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

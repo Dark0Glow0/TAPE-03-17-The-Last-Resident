@@ -3,7 +3,67 @@ guid: 39a0f4998f9420049b63d297f9afd8e4
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_clearwater
+    second: {fileID: 2100000, guid: b19294695fd7fec47b1e29a7fc4f451f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_ftero_vinea_01
+    second: {fileID: 2100000, guid: cb26bcd48d63c5943ad32a3265f6e461, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_ftero_vinea_02
+    second: {fileID: 2100000, guid: 776f803e18495a14887a7751798624d6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_glass_clear
+    second: {fileID: 2100000, guid: 6981384338e26834a98265c353947326, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_glass_green
+    second: {fileID: 2100000, guid: 95e0d4c2af402f5458f83b0dd369c5bf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_glass_orange
+    second: {fileID: 2100000, guid: 40d0fe996871a844280569a576afa204, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_glass_yellow
+    second: {fileID: 2100000, guid: f0d73aceee445c74d86853af4680ac8b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_intertwine
+    second: {fileID: 2100000, guid: 2d6df90085ce8014589f24b2e957dfab, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_seal_cork
+    second: {fileID: 2100000, guid: 13469710ba0af5440a4295c6631a62f0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_wine_clear
+    second: {fileID: 2100000, guid: 1c9731627d3911e4385b51144c2fa42a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_wine_light_red
+    second: {fileID: 2100000, guid: d495cef532948894988f2772d0da9c5d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wine_bottles_01_wine_red
+    second: {fileID: 2100000, guid: d393e8231e54b71429c6cd61ac03888e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

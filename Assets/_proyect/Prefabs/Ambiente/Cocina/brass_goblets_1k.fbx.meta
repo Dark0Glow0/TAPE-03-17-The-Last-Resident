@@ -3,7 +3,22 @@ guid: 12d6d12d9af818a4c85a93dfce1cc15c
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: brass_goblets_01
+    second: {fileID: 2100000, guid: 86337efb5fdbf874f8549e075c709d6a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: brass_goblets_02
+    second: {fileID: 2100000, guid: 2a2aa417bfb4ca44cb528fd3ee4ff112, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: brass_goblets_03
+    second: {fileID: 2100000, guid: ef030a1dd6c828b41b225a752f48ea9b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

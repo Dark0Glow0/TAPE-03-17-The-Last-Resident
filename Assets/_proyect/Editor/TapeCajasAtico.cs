@@ -40,6 +40,7 @@ namespace Tape0317.EditorTools
         [MenuItem("TAPE/7  Cajas en el ático", priority = 41)]
         static void CajasAtico()
         {
+            if (!TapeProteger.Ok("7 Cajas en el ático", "Cajas_Atico")) return;   // si ya hay cajas, pregunta antes
             var presente = Buscar("Presente");
             if (presente == null) { Debug.LogWarning("[TAPE] No encontré 'Presente'."); return; }
 

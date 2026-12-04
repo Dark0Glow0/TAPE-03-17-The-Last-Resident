@@ -3,7 +3,17 @@ guid: 3f294a24908cf2e418332cd988697b21
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: vintage_microwave
+    second: {fileID: 2100000, guid: 14fdc6cfc0acac6479eda7148d4766d5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: vintage_microwave_glass
+    second: {fileID: 2100000, guid: e6ced64bfa466f24fb7d25789ea2e7e2, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
